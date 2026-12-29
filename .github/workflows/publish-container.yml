@@ -1,0 +1,29 @@
+name: Publish Kube-a-Doo container
+on: workflow_dispatch
+permissions:
+  contents: read
+  packages: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      IMAGE: ghcr.io/hazem17wael/kube-a-doo
+      VERSION: 0.1.5
+      ARCHIVE_SHA256: b7e303d9247326295af2dd263f253b8c36f8a7166a783bea43aff7786ae61775
+    steps:
+      - name: Load the verified release image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          archive="kube-a-doo-${VERSION}-linux-amd64.tar.gz"
+          gh release download "v${VERSION}" --repo "$GITHUB_REPOSITORY" --pattern "$archive"
+          printf '%s  %s\n' "$ARCHIVE_SHA256" "$archive" | sha256sum --check
+          docker load --input "$archive"
+      - name: Publish the image
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker tag "kube-a-doo:${VERSION}" "$IMAGE:$VERSION"
+          docker push "$IMAGE:$VERSION"
